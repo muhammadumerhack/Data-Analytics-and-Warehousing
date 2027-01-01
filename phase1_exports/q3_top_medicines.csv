@@ -1,0 +1,16 @@
+MedicineID,FictionalBrandName,GenericName,TherapeuticClass,ColdChainFlag,units_sold,net_sales_usd,gross_margin_usd,gross_margin_pct
+MED044,ClariMesalaz44,Mesalazine,Intestinal anti-inflammatory,N,16107.0,504485.13,117917.13,23.37
+MED009,ClariSemaglu09,Semaglutide,GLP-1 receptor agonist,Y,4083.0,490526.92,114890.92,23.42
+MED023,ClariTiotrop23,Tiotropium,Long-acting antimuscarinic,N,10775.0,309377.26,72327.26,23.38
+MED022,ClariBudeson22,Budesonide/Formoterol,ICS/LABA combination,N,10759.0,295009.02,69070.02,23.41
+MED004,ClariEmpagli04,Empagliflozin,SGLT2 inhibitor,N,14930.0,269093.41,63059.41,23.43
+MED007,ClariInsulin07,Insulin Glargine,Long-acting insulin,Y,4956.0,245712.3,57384.3,23.35
+MED008,ClariInsulin08,Insulin Aspart,Rapid-acting insulin,Y,4048.0,195600.2,45824.2,23.43
+MED003,ClariSitagli03,Sitagliptin,DPP-4 inhibitor,N,9020.0,170686.82,39896.82,23.37
+MED019,ClariSalbuta19,Salbutamol,Short-acting beta-2 agonist,N,15118.0,167709.14,39206.14,23.38
+MED025,ClariFlutica25,Fluticasone Propionate,Inhaled corticosteroid,N,7803.0,157824.52,36878.02,23.37
+MED049,ClariDuloxet49,Duloxetine,SNRI antidepressant,N,14668.0,130255.94,30513.54,23.43
+MED026,ClariIpratro26,Ipratropium Bromide,Short-acting antimuscarinic,N,9452.0,129496.77,30250.77,23.36
+MED043,ClariLactulo43,Lactulose,Osmotic laxative,N,14199.0,126099.37,29546.17,23.43
+MED034,ClariLevoflo34,Levofloxacin,Fluoroquinolone antibiotic,N,13476.0,114304.26,26710.26,23.37
+MED053,ClariLevetir53,Levetiracetam,Antiepileptic,N,10636.0,111097.1,26009.1,23.41
