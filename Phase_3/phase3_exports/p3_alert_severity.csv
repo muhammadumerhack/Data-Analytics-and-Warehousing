@@ -1,0 +1,4 @@
+AlertSeverity,readings,min_temp_c,avg_temp_c,max_temp_c,temp_breaches,humidity_breaches
+Normal,292325,3.4,15.03,23.5,0.0,0.0
+Warning,729,0.51,12.83,27.99,576.0,90.0
+Critical,371,4.0,20.65,30.27,204.0,47.0
