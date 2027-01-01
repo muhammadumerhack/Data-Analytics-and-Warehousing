@@ -1,76 +1,92 @@
-"""
-DAG 2: Phase 2 — Inventory, Expiry & Replenishment Data Mart
-Sources: 02_manufacturing_data.csv, 03_manufacturer_delivery_data.csv, 04_warehouse_data.csv
-Target: DuckDB mart_inventory (Periodic Snapshot partitioned by SnapshotDate)
-
-Course Alignment & Rationale:
-- Kimball Ch. 4 (Periodic Snapshot Fact Table): fact_warehouse_snapshot holds
-  daily lot balances. Balances are semi-additive: NEVER SUM across SnapshotDate;
-  aggregate across time using LASTDATE or average-over-days.
-- Lecture 5 (Role-Playing Dates): ShipDate and DeliveryDate link separately to
-  conformed dim_date rather than duplicating date tables.
-- Domain Goal: Surface Stockout Risk, Overstock Thresholds, FEFO Compliance %,
-  and 30/60/90-day Near-Expiry Financial At-Risk Value.
-"""
-
 from datetime import datetime, timedelta
-import time
+from pathlib import Path
 import duckdb
+import pandas as pd
 from airflow import DAG
 from airflow.operators.python import PythonOperator
 
-DUCKDB_PATH = "/opt/airflow/warehouse/pharma_dw.duckdb"
+RAW_DIR = Path("/opt/airflow/data/raw")
+DB_PATH = Path("/opt/airflow/warehouse/pharma_dw.duckdb")
 
 default_args = {
     "owner": "pharma-de-team",
+    "depends_on_past": False,
     "retries": 2,
-    "retry_delay": timedelta(minutes=2),
-    "sla": timedelta(minutes=20),
+    "retry_delay": timedelta(seconds=30),
 }
 
-def load_inventory_staging(**context):
-    t0 = time.time()
-    con = duckdb.connect(DUCKDB_PATH)
-    con.execute("CREATE SCHEMA IF NOT EXISTS mart_inventory;")
-    con.execute("""
-        CREATE TABLE IF NOT EXISTS mart_inventory.fact_manufacturing_batch AS
-        SELECT * FROM read_csv_auto('/opt/airflow/data/raw/02_manufacturing_data.csv');
-    """)
-    con.execute("""
-        CREATE TABLE IF NOT EXISTS mart_inventory.fact_manufacturer_delivery AS
-        SELECT * FROM read_csv_auto('/opt/airflow/data/raw/03_manufacturer_delivery_data.csv');
-    """)
-    con.execute("""
-        CREATE TABLE IF NOT EXISTS mart_inventory.fact_warehouse_snapshot AS
-        SELECT * FROM read_csv_auto('/opt/airflow/data/raw/04_warehouse_data.csv');
-    """)
-    con.close()
-    print(f"[Phase 2 Stage] Loaded inventory tables in {round(time.time() - t0, 2)}s")
 
-def compute_expiry_and_fefo_summary(**context):
-    con = duckdb.connect(DUCKDB_PATH)
-    row_count = con.execute("SELECT COUNT(*) FROM mart_inventory.fact_warehouse_snapshot").fetchone()[0]
+def extract_and_validate_inventory():
+    files = {
+        "manufacturing": RAW_DIR / "02_manufacturing_data.csv",
+        "delivery": RAW_DIR / "03_manufacturer_delivery_data.csv",
+        "warehouse": RAW_DIR / "04_warehouse_data.csv",
+    }
+    for name, path in files.items():
+        if not path.exists():
+            raise FileNotFoundError(f"Missing Phase 2 source file: {path}")
+        df = pd.read_csv(path, nrows=5)
+        print(f"[OK] {name}: found {path.name} ({len(df.columns)} columns)")
+
+
+def load_inventory_duckdb_mart():
+    con = duckdb.connect(str(DB_PATH))
+    con.execute("CREATE SCHEMA IF NOT EXISTS mart_inventory;")
+
+    # Load Manufacturing Batches
+    con.execute(f"""
+        CREATE OR REPLACE TABLE mart_inventory.fact_manufacturing AS
+        SELECT * FROM read_csv_auto('{RAW_DIR / "02_manufacturing_data.csv"}');
+    """)
+
+    # Load Manufacturer Deliveries
+    con.execute(f"""
+        CREATE OR REPLACE TABLE mart_inventory.fact_manufacturer_delivery AS
+        SELECT * FROM read_csv_auto('{RAW_DIR / "03_manufacturer_delivery_data.csv"}');
+    """)
+
+    # Load Warehouse Inventory Snapshots
+    con.execute(f"""
+        CREATE OR REPLACE TABLE mart_inventory.fact_warehouse_inventory AS
+        SELECT * FROM read_csv_auto('{RAW_DIR / "04_warehouse_data.csv"}');
+    """)
     con.close()
-    print(f"[Phase 2 KPI Build] Verified {row_count} warehouse snapshot rows ready for FEFO & 30/60/90d expiry.")
+    print("[OK] Loaded mart_inventory tables into pharma_dw.duckdb")
+
+
+def run_inventory_audit_checks():
+    con = duckdb.connect(str(DB_PATH))
+    tables = [
+        "fact_manufacturing",
+        "fact_manufacturer_delivery",
+        "fact_warehouse_inventory",
+    ]
+    for t in tables:
+        cnt = con.execute(f"SELECT COUNT(*) FROM mart_inventory.{t}").fetchone()[0]
+        print(f"mart_inventory.{t}: {cnt:,} rows")
+    con.close()
+
 
 with DAG(
     dag_id="dag_phase2_inventory",
     default_args=default_args,
-    description="Phase 2 Inventory, Expiry & Replenishment Data Mart",
-    schedule="@daily",
-    start_date=datetime(2026, 11, 1),
+    description="Phase 2: Manufacturing, Delivery & Warehouse Inventory Mart",
+    schedule_interval=None,
+    start_date=datetime(2026, 1, 1),
     catchup=False,
-    tags=["phase2", "inventory", "fefo", "cse609"],
+    tags=["phase2", "inventory", "duckdb"],
 ) as dag:
-
-    t_stage = PythonOperator(
-        task_id="load_inventory_staging",
-        python_callable=load_inventory_staging,
+    t1 = PythonOperator(
+        task_id="extract_and_validate_inventory",
+        python_callable=extract_and_validate_inventory,
+    )
+    t2 = PythonOperator(
+        task_id="load_inventory_duckdb_mart",
+        python_callable=load_inventory_duckdb_mart,
+    )
+    t3 = PythonOperator(
+        task_id="run_inventory_audit_checks",
+        python_callable=run_inventory_audit_checks,
     )
 
-    t_kpi = PythonOperator(
-        task_id="compute_expiry_and_fefo_summary",
-        python_callable=compute_expiry_and_fefo_summary,
-    )
-
-    t_stage >> t_kpi
+    t1 >> t2 >> t3
