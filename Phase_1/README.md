@@ -1,9 +1,3 @@
-
----
-
-### 2. `Phase_1/README.md`
-
-```markdown
 # Phase 1 — Sales, Demand & Inventory Data Mart (`mart_sdi`)
 
 Phase 1 establishes the conformed dimension layer and downstream demand facts for the Pharmaceutical Cold Supply Chain Data Warehouse.
